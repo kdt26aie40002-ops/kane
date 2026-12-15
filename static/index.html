@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>ドル円シグナルナビ</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へ移動</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M7 21l6-6 4 4 8-9" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div>
+        <h1>ドル円シグナルナビ</h1>
+        <p class="brand-sub">USD/JPYのレートと売買シグナルを、AIがやさしく解説します</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="safe-badge" title="このソフトは売買の注文を一切出しません">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l5 2v4c0 3.2-2.1 5.6-5 6.9C5.1 13.1 3 10.7 3 7.5v-4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.8 8l1.6 1.6L10.4 6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        自動発注なし（表示のみ）
+      </span>
+      <button type="button" class="btn ghost" id="btn-guide">はじめての方へ</button>
+      <button type="button" class="btn ghost" id="btn-quit" title="アプリを終了します">終了</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- 表示の設定（すべての表示に共通） -->
+    <section class="toolbar" aria-label="表示の設定">
+      <div class="segmented" role="radiogroup" aria-label="時間足（ローソク足1本の期間）" id="tf-tabs"></div>
+      <button type="button" class="btn" id="btn-refresh">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        最新に更新
+      </button>
+      <label class="switch">
+        <input type="checkbox" id="auto-refresh">
+        <span>自動更新（3分ごと）</span>
+      </label>
+      <button type="button" class="btn ghost" id="btn-data">データの取得元</button>
+      <span class="toolbar-status" id="data-status" aria-live="polite"></span>
+    </section>
+
+    <div id="notices" aria-live="polite"></div>
+
+    <!-- 上段: 現在のレート / 総合シグナル / 相場の状況 -->
+    <section class="kpis" id="kpis" aria-label="いまの相場">
+      <article class="card rate-card" aria-labelledby="rate-title">
+        <h2 class="card-label" id="rate-title">現在のレート（USD/JPY）</h2>
+        <div class="hero" id="rate-value">—</div>
+        <div class="delta" id="rate-delta"></div>
+        <dl class="mini-stats" id="rate-comparisons"></dl>
+        <p class="card-meta" id="rate-meta"></p>
+      </article>
+
+      <article class="card signal-card" aria-labelledby="signal-title">
+        <h2 class="card-label" id="signal-title">総合シグナル</h2>
+        <div class="verdict" id="verdict">—</div>
+        <div class="meter" id="score-meter" role="img" aria-label="シグナルの強さ"></div>
+        <p class="verdict-desc" id="verdict-desc"></p>
+        <p class="verdict-meaning" id="verdict-meaning"></p>
+        <p class="card-meta" id="verdict-counts"></p>
+        <p class="no-order">※ シグナルは表示するだけで、注文（発注）は行いません。</p>
+      </article>
+
+      <article class="card status-card" aria-labelledby="status-title">
+        <h2 class="card-label" id="status-title">相場の状況</h2>
+        <dl class="status-list" id="status-list"></dl>
+        <p class="status-headline" id="status-headline"></p>
+      </article>
+    </section>
+
+    <!-- チャート -->
+    <section class="card chart-card" aria-labelledby="chart-title">
+      <div class="card-head">
+        <div>
+          <h2 id="chart-title">チャート</h2>
+          <p class="card-sub" id="chart-sub">マウスを乗せる（タップする）と、その時点の値が表示されます。</p>
+        </div>
+        <div class="chart-tools">
+          <div class="legend" id="legend" aria-label="表示する線の切り替え"></div>
+          <button type="button" class="btn small ghost" id="btn-table" aria-pressed="false">表で見る</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <div class="chart" id="chart" tabindex="0" role="img" aria-label="ドル円のチャート。左右の矢印キーで日付を移動できます。"></div>
+        <div class="chart-tooltip" id="chart-tooltip" hidden></div>
+      </div>
+      <div class="table-view" id="table-view" hidden></div>
+    </section>
+
+    <!-- 指標ごとの判定 と AIによる解説 -->
+    <section class="columns">
+      <section class="card rules-card" aria-labelledby="rules-title">
+        <div class="card-head">
+          <div>
+            <h2 id="rules-title">指標ごとの判定</h2>
+            <p class="card-sub">5つの指標をプログラムが計算し、点数にしています（合計 −6〜+6点）。</p>
+          </div>
+        </div>
+        <div class="rules" id="rules"></div>
+        <div class="cautions" id="cautions" hidden>
+          <h3>注意したいこと</h3>
+          <ul id="cautions-list"></ul>
+        </div>
+      </section>
+
+      <section class="card ai-card" aria-labelledby="ai-title">
+        <div class="card-head">
+          <div>
+            <h2 id="ai-title">AIによる解説</h2>
+            <p class="card-sub">このパソコンの中で動くAI（ローカルLLM）が、上の結果を文章で説明します。データが外部のAIサービスに送られることはありません。</p>
+          </div>
+        </div>
+
+        <div class="engine" id="engine-status" aria-live="polite"></div>
+
+        <fieldset class="models">
+          <legend>使うAIモデル</legend>
+          <div class="model-list" id="model-list"></div>
+        </fieldset>
+
+        <div class="explain-actions">
+          <button type="button" class="btn primary big" id="btn-explain">AIに解説してもらう</button>
+          <span class="explain-hint" id="explain-hint"></span>
+        </div>
+
+        <div class="explain" id="explain" aria-live="polite">
+          <p class="explain-placeholder" id="explain-placeholder">「AIに解説してもらう」を押すと、いまの相場とシグナルの理由を、AIが分かりやすく説明します。</p>
+          <div class="explain-progress" id="explain-progress" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="explain-progress-text">準備しています…</span>
+          </div>
+          <details class="thinking" id="thinking" hidden>
+            <summary>AIが考えている過程を見る（英語の場合があります）</summary>
+            <pre id="thinking-text"></pre>
+          </details>
+          <div class="explain-body" id="explain-body"></div>
+          <p class="explain-meta" id="explain-meta"></p>
+          <div class="explain-after" id="explain-after" hidden>
+            <button type="button" class="btn small" id="btn-copy">文章をコピー</button>
+            <span class="explain-note">AIの説明はまちがえることがあります。数値は左の「指標ごとの判定」を正としてください。</span>
+          </div>
+        </div>
+
+        <details class="advanced" id="advanced">
+          <summary>詳細設定（上級者向け）</summary>
+          <p class="advanced-intro">それぞれの種類で使うモデル名と、思考モード（答える前にじっくり考える機能）を変えられます。モデル名は Ollama のライブラリの表記（例: <code>qwen3.5:4b</code>）で入力します。</p>
+          <div id="advanced-forms"></div>
+          <datalist id="model-suggestions"></datalist>
+          <div class="advanced-actions">
+            <button type="button" class="btn small ghost" id="btn-reset-models">初期設定に戻す</button>
+          </div>
+        </details>
+      </section>
+    </section>
+
+    <footer class="disclaimer">
+      <h2>ご利用にあたって</h2>
+      <ul>
+        <li>このソフトの情報は、学習と参考のためのものです。将来の値動きを保証するものではなく、投資助言ではありません。</li>
+        <li>売買の注文（自動発注）は一切行いません。取引するかどうかは、ご自身の判断と責任で決めてください。</li>
+        <li>シグナルは過去の値動きから機械的に計算したものです。経済指標の発表や要人の発言などで、相場は急に動くことがあります。</li>
+      </ul>
+    </footer>
+  </main>
+
+  <!-- はじめての方へ -->
+  <dialog class="dialog" id="guide-dialog" aria-labelledby="guide-title">
+    <form method="dialog" class="dialog-inner">
+      <h2 id="guide-title">はじめての方へ</h2>
+      <p>このソフトは、ドル円（USD/JPY）のレートを取得して、相場の状況と売買シグナルを表示します。<strong>注文は出しません</strong>ので、安心して見てみてください。</p>
+
+      <h3>使い方（3ステップ）</h3>
+      <ol class="steps">
+        <li><strong>レートとシグナルを見る</strong>　画面の上に、いまのレートと「総合シグナル」（買い・売り・中立）が出ます。</li>
+        <li><strong>チャートで流れを見る</strong>　上の「日足」「週足」などで、ローソク足1本の期間を切り替えられます。</li>
+        <li><strong>AIに解説してもらう</strong>　ボタンを押すと、シグナルの理由をAIが文章で説明します。</li>
+      </ol>
+
+      <h3>「買い」「売り」の意味（ドル円の場合）</h3>
+      <div class="glossary-grid">
+        <div class="gloss up-box"><strong>▲ 買い</strong><span>ドルを買う（円を売る）。レートが<em>上がる</em>（ドル高・円安）と利益になる取引です。</span></div>
+        <div class="gloss down-box"><strong>▼ 売り</strong><span>ドルを売る（円を買う）。レートが<em>下がる</em>（ドル安・円高）と利益になる取引です。</span></div>
+      </div>
+      <p class="small">色は日本のFXアプリでよく使われる分け方です。<span class="up-text">赤＝上昇・買い</span>、<span class="down-text">青＝下落・売り</span>。色だけでなく ▲▼ の印でも区別できます。</p>
+
+      <h3>シグナルの見方</h3>
+      <p>5つの指標にそれぞれ点数をつけ、合計で判定します。</p>
+      <ul class="small-list">
+        <li><strong>+4点以上</strong>　強い買いシグナル</li>
+        <li><strong>+2〜+3点</strong>　買いシグナル</li>
+        <li><strong>−1〜+1点</strong>　中立（様子見）</li>
+        <li><strong>−2〜−3点</strong>　売りシグナル</li>
+        <li><strong>−4点以下</strong>　強い売りシグナル</li>
+      </ul>
+      <p class="small">指標には、今の流れに乗る「順張り」と、行き過ぎからの戻りをねらう「逆張り」の2種類があります。両方の意見が分かれるときは、慎重に考えましょう。</p>
+
+      <h3>AIのモデルについて</h3>
+      <p><strong>小型モデル</strong>（初期設定）は、メモリ8GBのMacでも軽快に動きます。<strong>推論力重視モデル</strong>は、答える前にじっくり考えるため説明が丁寧ですが、時間がかかり、メモリを多く使います。切り替えは「使うAIモデル」を選ぶだけです。まだ入っていないモデルは「導入する」ボタンでダウンロードできます。</p>
+
+      <h3>ご注意</h3>
+      <p class="small">表示される情報は参考用で、利益を保証するものではありません。AIの説明はまちがえることがあるため、数値はプログラムが計算した表示を正としてください。</p>
+
+      <div class="dialog-actions">
+        <button class="btn primary" value="close">はじめる</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- データの取得元 -->
+  <dialog class="dialog" id="data-dialog" aria-labelledby="data-title">
+    <div class="dialog-inner">
+      <h2 id="data-title">データの取得元</h2>
+      <p><strong>標準（設定不要）</strong>　欧州中央銀行（ECB）が毎営業日に公表する参考レートを使います。日足と週足を表示できます（1日1回の値のため、日中の値動きや高値・安値はありません）。</p>
+      <p><strong>Twelve Data（任意・無料）</strong>　APIキーを設定すると、<strong>15分足・1時間足</strong>と、ほぼリアルタイムのレート、高値・安値を含むローソク足が使えます。</p>
+      <ol class="steps">
+        <li><a href="https://twelvedata.com/" target="_blank" rel="noopener noreferrer">Twelve Data のサイト</a>で、無料のアカウント（Basic プラン）を作ります。</li>
+        <li>ログイン後の画面で「API Keys」を開き、キーをコピーします。</li>
+        <li>下の欄に貼り付けて「保存」を押します。</li>
+      </ol>
+      <label class="field">
+        <span>Twelve Data の APIキー</span>
+        <input type="password" id="api-key-input" autocomplete="off" spellcheck="false" placeholder="ここに貼り付け">
+      </label>
+      <p class="small" id="api-key-state"></p>
+      <p class="small">キーはこのパソコンの <code>settings.json</code> にだけ保存され、Twelve Data へのレートの問い合わせにだけ使います。無料プランの上限は1分8回・1日800回です（このソフトは取得したデータをしばらく使い回して、回数を節約します）。</p>
+      <p class="form-error" id="api-key-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" id="btn-key-clear">キーを削除</button>
+        <button type="button" class="btn ghost" id="btn-key-close">閉じる</button>
+        <button type="button" class="btn primary" id="btn-key-save">保存</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/chart.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

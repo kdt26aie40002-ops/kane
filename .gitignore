@@ -1,0 +1,7 @@
+# 利用者ごとの設定（APIキーを含むため、共有しない）
+settings.json
+.settings-*.json
+logs/
+__pycache__/
+*.pyc
+.DS_Store
